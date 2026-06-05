@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lab de Geometria Botânica</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #f1f5f9; --surface: #ffffff;
+            --primary: #0f766e; --primary-hover: #0d5f58;
+            --accent: #d97706; --text-main: #1e293b; 
+            --border: #cbd5e1;
+            --sidebar-width: 68px;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-color); color: var(--text-main); overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+
+        /* --- REDESIGN DO TOPBAR PARA MOBILE --- */
+        .topbar { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; z-index: 10; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .topbar-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 8px; }
+        .actions-group { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+        
+        .branding { font-weight: 700; color: var(--primary); font-size: 1.05rem; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        
+        /* Barra rolável para evitar quebra de linha feia */
+        .prop-panel { display: flex; gap: 15px; align-items: center; flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .prop-panel::-webkit-scrollbar { display: none; }
+        
+        .prop-group { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+        .prop-group input[type="color"] { width: 32px; height: 32px; padding: 1px; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; }
+        .prop-group input[type="number"], .prop-group select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; }
+        .prop-group input[type="number"] { width: 55px; }
+        
+        .snap-switch { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; font-weight: 600; color: var(--primary); cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+
+        .main-workspace { display: flex; flex: 1; height: 100%; overflow: hidden; position: relative; }
+
+        .sidebar { width: var(--sidebar-width); background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 6px; z-index: 5; overflow-y: auto; overflow-x: hidden; }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        .tool-btn { width: 44px; min-height: 44px; border-radius: 8px; border: none; background: transparent; color: #64748b; font-size: 1.2rem; cursor: pointer; transition: all 0.2s; display: flex; justify-content: center; align-items: center; position: relative; flex-shrink: 0; }
+        .tool-btn:hover { background: #f1f5f9; color: var(--primary); }
+        .tool-btn.active { background: var(--primary); color: white; box-shadow: 0 2px 6px rgba(15, 118, 110, 0.3); }
+        .divider { width: 32px; height: 1px; background: var(--border); margin: 4px 0; flex-shrink: 0; }
+
+        .canvas-container-wrapper { position: relative; flex: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; background-color: #fafafa; background-image: linear-gradient(#e5e7eb 1px, transparent 1px), linear-gradient(90deg, #e5e7eb 1px, transparent 1px), linear-gradient(#cbd5e1 1px, transparent 1px), linear-gradient(90deg, #cbd5e1 1px, transparent 1px); background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px; background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px; touch-action: none; }
+        .canvas-container { box-shadow: 0 10px 25px rgba(0,0,0,0.1); border: 1px solid var(--border); background: white; }
+
+        .btn-action { background: var(--surface); color: var(--text-main); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.2s; font-size: 0.85rem; height: 36px; min-width: 36px; }
+        .btn-action:hover { background: #f8fafc; }
+        .btn-export { background: var(--primary); color: white; border: none; }
+        .btn-export:hover { background: var(--primary-hover); }
+        .btn-export-svg { background: #0284c7; color: white; border: none; }
+        .btn-export-svg:hover { background: #0369a1; }
+        
+        #btn-finish-polygon { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); background-color: #3b82f6; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; font-size: 0.9rem; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4); z-index: 100; cursor: pointer; display: none; transition: background 0.2s; }
+        #btn-finish-polygon:hover { background-color: #2563eb; }
+
+        .zoom-controls { position: absolute; bottom: 80px; right: 15px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+        .floating-btn-small { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; width: 40px; height: 40px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: var(--text-main); font-size: 1.1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: all 0.2s; }
+        .floating-btn-small:hover { background: #f8fafc; color: var(--primary); }
+
+        .floating-btn { position: absolute; bottom: 15px; right: 15px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; width: 44px; height: 44px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: var(--text-main); font-size: 1.2rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 50; transition: all 0.2s; }
+        .floating-btn:hover { background: #f8fafc; color: var(--primary); }
+
+        .hidden-input { width: 0.1px; height: 0.1px; opacity: 0; overflow: hidden; position: absolute; z-index: -1; }
+        .label-btn { margin: 0; }
+        
+        #btn-lock-bg.locked { color: #d97706; }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <div class="topbar-row">
+            <div class="branding">
+                <i class="fas fa-leaf"></i> Lab. Geometria
+            </div>
+            <div class="actions-group">
+                <button class="btn-action" id="btn-clear-all" title="Novo Projeto (Apagar Tudo)">
+                    <i class="fas fa-file-alt"></i>
+                </button>
+                <label for="projectLoader" class="btn-action label-btn" title="Abrir .json">
+                    <i class="fas fa-folder-open"></i>
+                </label>
+                <input type="file" id="projectLoader" class="hidden-input" accept=".json">
+                <button class="btn-action" id="btnSaveProject" title="Salvar Projeto (.json)">
+                    <i class="fas fa-save"></i>
+                </button>
+                <button class="btn-action btn-export" id="btnExportPNG" title="Salvar PNG">PNG</button>
+                <button class="btn-action btn-export-svg" id="btnExportSVG" title="Salvar SVG">SVG</button>
+            </div>
+        </div>
+        
+        <div class="prop-panel">
+            <label class="snap-switch">
+                <input type="checkbox" id="snapGrid" checked> <i class="fas fa-magnet"></i> Grade
+            </label>
+            <div class="divider" style="width: 1px; height: 20px;"></div>
+
+            <label class="snap-switch">
+                <input type="checkbox" id="smoothDraw" checked> <i class="fas fa-wave-square"></i> Suavizar
+            </label>
+            <div class="divider" style="width: 1px; height: 20px;"></div>
+            
+            <div class="prop-group" title="Cor do Traço/Preenchimento">
+                <i class="fas fa-palette" style="color: var(--primary);"></i>
+                <input type="color" id="strokeColor" value="#1e293b">
+            </div>
+            
+            <div class="prop-group" title="Espessura da Linha">
+                <i class="fas fa-border-all" style="color: var(--primary);"></i>
+                <input type="number" id="strokeWidth" value="2" min="1" max="20">
+            </div>
+            
+            <div class="prop-group" title="Estilo de Preenchimento">
+                <select id="fillType">
+                    <option value="transparent">Vazado</option>
+                    <option value="solid">Sólido</option>
+                    <option value="semi">Semi-transparente</option>
+                    <option value="hachura-diag">Hachura Diagonal</option>
+                    <option value="hachura-cruz">Hachura Cruzada</option>
+                    <option value="hachura-reta">Hachura Reta</option>
+                    <option value="pontilhado-denso">Pontilhismo Denso</option>
+                    <option value="pontilhado-esparso">Pontilhismo Esparso</option>
+                    <option value="parenquima">Parênquima (Células)</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-workspace">
+        <button id="btn-finish-polygon"><i class="fas fa-check"></i> Fechar Forma</button>
+
+        <div class="sidebar">
+            <button class="tool-btn active" id="tool-select" title="Selecionar/Mover (Seta)">
+                <i class="fas fa-mouse-pointer"></i>
+            </button>
+            <button class="tool-btn" id="tool-pan" title="Mover Tela Inteira">
+                <i class="fas fa-hand-paper"></i>
+            </button>
+            <div class="divider"></div>
+            
+            <label for="imageLoader" class="tool-btn label-btn" title="Carregar Foto de Fundo">
+                <i class="fas fa-image"></i>
+            </label>
+            <input type="file" id="imageLoader" class="hidden-input" accept="image/*">
+            
+            <button class="tool-btn locked" id="btn-lock-bg" title="Travar/Destravar Foto de Fundo">
+                <i class="fas fa-lock"></i>
+            </button>
+
+            <button class="tool-btn" style="color: #ef4444;" id="tool-crop" title="Posicionar Moldura de Corte">
+                <i class="fas fa-crop-alt"></i>
+            </button>
+            <div class="divider"></div>
+
+            <button class="tool-btn" id="tool-draw" title="Lápis (Traço Livre)">
+                <i class="fas fa-pencil-alt"></i>
+            </button>
+            
+            <button class="tool-btn" id="tool-bucket" title="Balde de Tinta (Preencher Polígonos/Traços)">
+                <i class="fas fa-fill-drip"></i>
+            </button>
+
+            <button class="tool-btn" id="tool-line" title="Linha">
+                <i class="fas fa-slash"></i>
+            </button>
+            <button class="tool-btn" id="tool-circle" title="Círculo">
+                <i class="far fa-circle"></i>
+            </button>
+            <button class="tool-btn" id="tool-rect" title="Retângulo">
+                <i class="far fa-square"></i>
+            </button>
+            <button class="tool-btn" id="tool-polygon" title="Caneta Híbrida">
+                <i class="fas fa-pen-nib"></i>
+            </button>
+            <button class="tool-btn" id="tool-text" title="Texto">
+                <i class="fas fa-font"></i>
+            </button>
+            
+            <div class="divider"></div>
+            <button class="tool-btn" id="btn-undo" title="Desfazer">
+                <i class="fas fa-undo"></i>
+            </button>
+            <button class="tool-btn" id="btn-redo" title="Refazer">
+                <i class="fas fa-redo"></i>
+            </button>
+            <button class="tool-btn" style="color: #e11d48;" id="btn-delete" title="Apagar Seleção">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+        </div>
+
+        <div class="canvas-container-wrapper" id="workspace">
+            <canvas id="editor-canvas"></canvas>
+            
+            <div class="zoom-controls">
+                <button class="floating-btn-small" id="btn-zoom-in" title="Aproximar">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button class="floating-btn-small" id="btn-zoom-out" title="Afastar">
+                    <i class="fas fa-minus"></i>
+                </button>
+            </div>
+            
+            <button class="floating-btn" id="btn-reset-view" title="Restaurar Visão (Zoom 100% e Centro)">
+                <i class="fas fa-expand-arrows-alt"></i>
+            </button>
+        </div>
+    </div>
+
+<script>
+    const canvas = new fabric.Canvas('editor-canvas', {
+        width: window.innerWidth - 68, 
+        height: window.innerHeight - document.querySelector('.topbar').offsetHeight,
+        selectionColor: 'rgba(15, 118, 110, 0.1)',
+        selectionBorderColor: '#0f766e',
+        selectionLineWidth: 1,
+        preserveObjectStacking: true
+    });
+
+    fabric.Object.prototype.set({
+        transparentCorners: false, cornerColor: '#ffffff',
+        cornerStrokeColor: '#0f766e', borderColor: '#0f766e',
+        cornerSize: 12, padding: 4
+    });
+
+    window.addEventListener('resize', () => {
+        canvas.setWidth(window.innerWidth - document.querySelector('.sidebar').offsetWidth);
+        canvas.setHeight(window.innerHeight - document.querySelector('.topbar').offsetHeight);
+        canvas.renderAll();
+    });
+
+    let currentTool = 'select';
+    let isDrawing = false;
+    let tempShape = null;
+    let origX, origY;
+    const gridSize = 20;
+
+    let undoStack = [];
+    let redoStack = [];
+    let isStateApplying = false;
+
+    let polygonPoints = [];
+    let polyLines = [];
+    let polyActiveLine = null;
+    let isDrawingPolygon = false; 
+    
+    let cropRect = null; 
+    let isBgLocked = true; 
+
+    function saveState() {
+        if (isStateApplying) return;
+        undoStack.push(JSON.stringify(canvas.toJSON(['selectable', 'name', 'evented'])));
+        redoStack = []; 
+    }
+
+    function snap(val) {
+        if (!document.getElementById('snapGrid').checked) return val;
+        const z = canvas.getZoom();
+        let effectiveGrid = gridSize;
+        if (z > 1.5) effectiveGrid = gridSize / 2; 
+        if (z > 3) effectiveGrid = gridSize / 4;
+        if (z > 5) effectiveGrid = gridSize / 10;
+        return Math.round(val / effectiveGrid) * effectiveGrid;
+    }
+
+    canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+    
+    function updateBrush() {
+        const strokeW = parseInt(document.getElementById('strokeWidth').value, 10);
+        const color = document.getElementById('strokeColor').value;
+        const smooth = document.getElementById('smoothDraw').checked;
+        
+        canvas.freeDrawingBrush.color = color;
+        canvas.freeDrawingBrush.width = strokeW;
+        canvas.freeDrawingBrush.decimate = smooth ? 8 : 0; 
+    }
+
+    document.getElementById('strokeWidth').addEventListener('change', updateBrush);
+    document.getElementById('strokeColor').addEventListener('change', updateBrush);
+    document.getElementById('smoothDraw').addEventListener('change', updateBrush);
+
+    canvas.on('path:created', function() { saveState(); }); 
+
+    const toolBtns = document.querySelectorAll('.tool-btn:not(.label-btn):not(#btn-delete):not(#tool-crop):not(#btn-lock-bg)');
+    
+    toolBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            endPolygonMode(false); 
+            toolBtns.forEach(b => b.classList.remove('active'));
+            const clickedBtn = e.target.closest('.tool-btn');
+            clickedBtn.classList.add('active');
+            currentTool = clickedBtn.id.replace('tool-', '');
+            
+            document.getElementById('btn-finish-polygon').style.display = (currentTool === 'polygon') ? 'block' : 'none';
+
+            canvas.isDrawingMode = (currentTool === 'draw');
+            if(canvas.isDrawingMode) updateBrush();
+
+            // Ajuste do cursor para o Balde de Tinta
+            if (currentTool === 'bucket') {
+                canvas.defaultCursor = 'crosshair';
+            } else {
+                canvas.defaultCursor = (currentTool === 'select') ? 'default' : (currentTool === 'pan' ? 'grab' : 'crosshair');
+            }
+
+            canvas.discardActiveObject();
+            
+            canvas.forEachObject(obj => {
+                if (obj.name === 'bgImage') {
+                    obj.set('selectable', (currentTool === 'select' && !isBgLocked));
+                    obj.set('evented', (currentTool === 'select' && !isBgLocked) || currentTool === 'bucket');
+                } else {
+                    obj.set('selectable', currentTool === 'select');
+                }
+            });
+            canvas.requestRenderAll();
+        });
+    });
+
+    document.getElementById('btn-lock-bg').addEventListener('click', function() {
+        isBgLocked = !isBgLocked;
+        const icon = this.querySelector('i');
+        if (isBgLocked) {
+            this.classList.add('locked');
+            icon.classList.remove('fa-lock-open');
+            icon.classList.add('fa-lock');
+        } else {
+            this.classList.remove('locked');
+            icon.classList.remove('fa-lock');
+            icon.classList.add('fa-lock-open');
+            document.getElementById('tool-select').click(); 
+        }
+        
+        canvas.forEachObject(obj => {
+            if (obj.name === 'bgImage') {
+                obj.set('selectable', !isBgLocked);
+                obj.set('evented', !isBgLocked);
+            }
+        });
+        canvas.discardActiveObject();
+        canvas.renderAll();
+    });
+
+    document.getElementById('tool-crop').addEventListener('click', () => {
+        document.getElementById('tool-select').click();
+        const center = canvas.getVpCenter();
+        
+        if (!cropRect || !canvas.contains(cropRect)) {
+            cropRect = new fabric.Rect({
+                left: center.x - 150, top: center.y - 150,
+                width: 300, height: 300, fill: 'transparent',
+                stroke: '#ef4444', strokeWidth: 2, strokeDashArray: [6, 6],
+                cornerColor: '#ef4444', borderColor: '#ef4444',
+                transparentCorners: false, hasRotatingPoint: false,
+                name: 'cropArea'
+            });
+            canvas.add(cropRect);
+            saveState();
+        } else {
+            cropRect.set({ left: center.x - (cropRect.width * cropRect.scaleX)/2, top: center.y - (cropRect.height * cropRect.scaleY)/2 });
+            cropRect.setCoords();
+        }
+        
+        cropRect.bringToFront();
+        canvas.setActiveObject(cropRect);
+        canvas.renderAll();
+    });
+
+    function getPattern(type, color) {
+        const patternCanvas = document.createElement('canvas');
+        const ctx = patternCanvas.getContext('2d');
+        
+        if (type === 'hachura-diag') {
+            patternCanvas.width = 20; patternCanvas.height = 20;
+            ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(20, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(20, 40); ctx.lineTo(40, 20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(0, -20); ctx.stroke();
+        } 
+        else if (type === 'hachura-cruz') {
+            patternCanvas.width = 20; patternCanvas.height = 20;
+            ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(20, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(20, 40); ctx.lineTo(40, 20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(0, -20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(20, 20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-20, 20); ctx.lineTo(0, 40); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(20, -20); ctx.lineTo(40, 0); ctx.stroke();
+        }
+        else if (type === 'hachura-reta') {
+            patternCanvas.width = 20; patternCanvas.height = 20;
+            ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(20, 10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(10, 20); ctx.stroke();
+        }
+        else if (type.startsWith('pontilhado')) {
+            const space = type === 'pontilhado-denso' ? 8 : 16;
+            patternCanvas.width = space; patternCanvas.height = space;
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.arc(space/2, space/2, 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+        else if (type === 'parenquima') {
+            patternCanvas.width = 30; patternCanvas.height = 17.32;
+            ctx.strokeStyle = color; ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(10, 0); ctx.lineTo(20, 0); ctx.lineTo(25, 8.66);
+            ctx.lineTo(20, 17.32); ctx.lineTo(10, 17.32); ctx.lineTo(5, 8.66); ctx.closePath();
+            ctx.stroke();
+        }
+        return new fabric.Pattern({ source: patternCanvas, repeat: 'repeat' });
+    }
+
+    function getFillColor() {
+        const strokeColor = document.getElementById('strokeColor').value;
+        const type = document.getElementById('fillType').value;
+        
+        if (type === 'transparent') return 'transparent';
+        if (type === 'solid') return strokeColor;
+        if (type !== 'semi') return getPattern(type, strokeColor);
+        
+        let r = parseInt(strokeColor.slice(1, 3), 16), g = parseInt(strokeColor.slice(3, 5), 16), b = parseInt(strokeColor.slice(5, 7), 16);
+        return `rgba(${r}, ${g}, ${b}, 0.25)`;
+    }
+
+    function doZoom(multiplier) {
+        let zoom = canvas.getZoom() * multiplier;
+        if (zoom > 20) zoom = 20; if (zoom < 0.1) zoom = 0.1;
+        canvas.zoomToPoint({ x: canvas.width / 2, y: canvas.height / 2 }, zoom);
+    }
+    document.getElementById('btn-zoom-in').addEventListener('click', () => doZoom(1.2));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => doZoom(0.8));
+
+    let isSpaceDown = false, isPanning = false, lastPosX = 0, lastPosY = 0;
+    canvas.on('mouse:wheel', function(opt) {
+        let delta = opt.e.deltaY; let zoom = canvas.getZoom() * (0.999 ** delta);
+        if (zoom > 20) zoom = 20; if (zoom < 0.1) zoom = 0.1;
+        canvas.zoomToPoint({ x: opt.e.offsetX, y: opt.e.offsetY }, zoom);
+        opt.e.preventDefault(); opt.e.stopPropagation();
+    });
+
+    canvas.on('mouse:down', function(o) {
+        const evt = o.e;
+        const pointer = canvas.getPointer(evt);
+
+        // LÓGICA DO BALDE DE TINTA
+        if (currentTool === 'bucket') {
+            const target = canvas.findTarget(evt);
+            if (target && target.name !== 'bgImage' && target.name !== 'cropArea') {
+                saveState();
+                
+                // Sistema Anti-Vazamento: Força o fechamento da matriz de caminhos (Path)
+                if (target.type === 'path') {
+                    let path = target.path;
+                    let lastCmd = path[path.length - 1][0];
+                    if (lastCmd !== 'Z' && lastCmd !== 'z') {
+                        path.push(['Z']); // Matemática que liga o último vértice ao primeiro
+                        target.set({ path: path });
+                    }
+                }
+                
+                target.set({ fill: getFillColor() });
+                canvas.renderAll();
+            }
+            return; // Previne criação de objetos acidentais
+        }
+
+        if (isSpaceDown || currentTool === 'pan') {
+            isPanning = true; canvas.selection = false;
+            lastPosX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            lastPosY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            canvas.defaultCursor = 'grabbing';
+            return;
+        }
+
+        if (currentTool === 'select' || currentTool === 'draw') return;
+
+        const snappedX = snap(pointer.x);
+        const snappedY = snap(pointer.y);
+        const strokeColor = document.getElementById('strokeColor').value;
+        const fillColor = getFillColor();
+        const strokeW = parseInt(document.getElementById('strokeWidth').value, 10);
+
+        if (currentTool === 'text') {
+            saveState();
+            const text = new fabric.IText('Texto', {
+                left: snappedX, top: snappedY, fontFamily: 'Inter', fill: strokeColor, fontSize: 20, fontWeight: '500'
+            });
+            canvas.add(text);
+            document.getElementById('tool-select').click();
+            return;
+        }
+
+        if (currentTool === 'polygon') {
+            isDrawingPolygon = true; 
+            polygonPoints.push({ x: snappedX, y: snappedY });
+            
+            if (polygonPoints.length > 1) {
+                const prevPoint = polygonPoints[polygonPoints.length - 2];
+                const line = new fabric.Line([prevPoint.x, prevPoint.y, snappedX, snappedY], {
+                    stroke: strokeColor, strokeWidth: strokeW, selectable: false, evented: false
+                });
+                polyLines.push(line); canvas.add(line);
+            }
+            if (polyActiveLine) canvas.remove(polyActiveLine);
+            polyActiveLine = new fabric.Line([snappedX, snappedY, snappedX, snappedY], {
+                stroke: strokeColor, strokeWidth: strokeW, strokeDashArray: [4, 4], selectable: false, evented: false
+            });
+            canvas.add(polyActiveLine);
+            return;
+        }
+
+        isDrawing = true; origX = snappedX; origY = snappedY;
+        if (currentTool === 'line') {
+            tempShape = new fabric.Line([origX, origY, origX, origY], { strokeWidth: strokeW, fill: strokeColor, stroke: strokeColor, originX: 'center', originY: 'center' });
+        } else if (currentTool === 'circle') {
+            tempShape = new fabric.Circle({ left: origX, top: origY, originX: 'center', originY: 'center', radius: 0, fill: fillColor, stroke: strokeColor, strokeWidth: strokeW });
+        } else if (currentTool === 'rect') {
+            tempShape = new fabric.Rect({ left: origX, top: origY, originX: 'left', originY: 'top', width: 0, height: 0, fill: fillColor, stroke: strokeColor, strokeWidth: strokeW });
+        }
+        if (tempShape) canvas.add(tempShape);
+    });
+
+    canvas.on('mouse:move', function(o) {
+        const evt = o.e;
+        const pointer = canvas.getPointer(evt);
+
+        if (isPanning) {
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            let vpt = canvas.viewportTransform;
+            vpt[4] += clientX - lastPosX; vpt[5] += clientY - lastPosY;
+            canvas.requestRenderAll();
+            lastPosX = clientX; lastPosY = clientY;
+            return;
+        }
+
+        if (currentTool === 'polygon' && polyActiveLine) {
+            const snappedX = snap(pointer.x);
+            const snappedY = snap(pointer.y);
+            
+            polyActiveLine.set({ x2: snappedX, y2: snappedY });
+            
+            if (isDrawingPolygon) {
+                const lastPt = polygonPoints[polygonPoints.length - 1];
+                const dist = Math.hypot(pointer.x - lastPt.x, pointer.y - lastPt.y);
+                const minDistance = 5 / canvas.getZoom(); 
+                
+                if (dist >= minDistance) {
+                    polygonPoints.push({ x: snappedX, y: snappedY });
+                    const line = new fabric.Line([lastPt.x, lastPt.y, snappedX, snappedY], {
+                        stroke: document.getElementById('strokeColor').value, 
+                        strokeWidth: parseInt(document.getElementById('strokeWidth').value, 10), 
+                        selectable: false, evented: false
+                    });
+                    polyLines.push(line);
+                    canvas.add(line);
+                    polyActiveLine.set({ x1: snappedX, y1: snappedY });
+                }
+            }
+            canvas.renderAll(); 
+            return;
+        }
+
+        if (!isDrawing || !tempShape) return;
+
+        const snappedX = snap(pointer.x); const snappedY = snap(pointer.y);
+        if (currentTool === 'line') { tempShape.set({ x2: snappedX, y2: snappedY }); } 
+        else if (currentTool === 'circle') { tempShape.set({ radius: Math.abs(Math.hypot(snappedX - origX, snappedY - origY)) }); } 
+        else if (currentTool === 'rect') {
+            tempShape.set({
+                width: Math.abs(snappedX - origX), height: Math.abs(snappedY - origY),
+                left: Math.min(origX, snappedX), top: Math.min(origY, snappedY)
+            });
+        }
+        canvas.renderAll();
+    });
+
+    canvas.on('mouse:up', function(o) {
+        if (isPanning) {
+            isPanning = false; canvas.selection = (currentTool === 'select');
+            canvas.defaultCursor = (currentTool === 'pan' || isSpaceDown) ? 'grab' : 'crosshair';
+            return;
+        }
+        
+        if (currentTool === 'polygon') {
+            isDrawingPolygon = false; 
+            return;
+        }
+
+        if (!isDrawing) return;
+        isDrawing = false;
+        
+        if (tempShape) {
+            const pointer = canvas.getPointer(o.e);
+            if (Math.hypot(snap(pointer.x) - origX, snap(pointer.y) - origY) < 5) canvas.remove(tempShape);
+            else { tempShape.setCoords(); saveState(); }
+        }
+        tempShape = null;
+    });
+
+    function endPolygonMode(success = true) {
+        if (polyActiveLine) { canvas.remove(polyActiveLine); polyActiveLine = null; }
+        if (success && polygonPoints.length > 2) {
+            saveState();
+            const polygon = new fabric.Polygon(polygonPoints, {
+                stroke: document.getElementById('strokeColor').value,
+                strokeWidth: parseInt(document.getElementById('strokeWidth').value, 10),
+                fill: getFillColor(), selectable: true
+            });
+            canvas.add(polygon);
+        }
+        polyLines.forEach(l => canvas.remove(l));
+        polygonPoints = []; polyLines = [];
+        canvas.renderAll();
+    }
+
+    document.getElementById('btn-finish-polygon').addEventListener('click', () => {
+        endPolygonMode(true); document.getElementById('tool-select').click();
+    });
+
+    canvas.on('mouse:out', function() { if(currentTool !== 'polygon' && polyActiveLine){ canvas.remove(polyActiveLine); polyActiveLine = null; canvas.renderAll(); }});
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+        if (undoStack.length === 0) return;
+        isStateApplying = true;
+        redoStack.push(JSON.stringify(canvas.toJSON(['selectable', 'name', 'evented'])));
+        const state = undoStack.pop();
+        canvas.loadFromJSON(state, () => {
+            cropRect = canvas.getObjects().find(o => o.name === 'cropArea') || null;
+            canvas.renderAll(); isStateApplying = false;
+        });
+    });
+
+    document.getElementById('btn-redo').addEventListener('click', () => {
+        if (redoStack.length === 0) return;
+        isStateApplying = true;
+        undoStack.push(JSON.stringify(canvas.toJSON(['selectable', 'name', 'evented'])));
+        const state = redoStack.pop();
+        canvas.loadFromJSON(state, () => {
+            cropRect = canvas.getObjects().find(o => o.name === 'cropArea') || null;
+            canvas.renderAll(); isStateApplying = false;
+        });
+    });
+
+    document.getElementById('btn-delete').addEventListener('click', () => {
+        const activeObjects = canvas.getActiveObjects();
+        if (activeObjects.length) {
+            saveState();
+            canvas.discardActiveObject();
+            activeObjects.forEach(obj => { if (obj === cropRect) cropRect = null; canvas.remove(obj); });
+        }
+    });
+
+    document.getElementById('btn-clear-all').addEventListener('click', () => {
+        if (confirm("Deseja iniciar um novo projeto e apagar absolutamente tudo (incluindo fotos e molduras)?")) {
+            canvas.clear(); 
+            undoStack = []; redoStack = [];
+            cropRect = null;
+            endPolygonMode(false);
+            document.getElementById('btn-reset-view').click();
+            document.getElementById('tool-select').click();
+        }
+    });
+
+    document.getElementById('btn-reset-view').addEventListener('click', () => {
+        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]); 
+        canvas.requestRenderAll();
+    });
+
+    document.getElementById('imageLoader').addEventListener('change', function (e) {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (f) {
+            fabric.Image.fromURL(f.target.result, function (img) {
+                const center = canvas.getVpCenter();
+                let scale = Math.min((canvas.width - 40) / img.width, (canvas.height - 40) / img.height);
+                img.set({ 
+                    originX: 'center', originY: 'center', 
+                    left: center.x, top: center.y, 
+                    scaleX: scale, scaleY: scale, 
+                    opacity: 0.7, 
+                    selectable: !isBgLocked, 
+                    evented: !isBgLocked,
+                    name: 'bgImage'
+                });
+                canvas.add(img); img.sendToBack(); 
+                saveState();
+                
+                if(isBgLocked) {
+                    alert("A imagem foi fixada ao fundo. Para movê-la, clique no botão do Cadeado na barra lateral.");
+                } else {
+                    document.getElementById('tool-select').click();
+                    canvas.setActiveObject(img);
+                }
+            });
+        };
+        reader.readAsDataURL(file);
+        e.target.value = ''; 
+    });
+
+    canvas.on('object:modified', function(e) {
+        if(e.target.name === 'bgImage') e.target.sendToBack();
+    });
+
+    function downloadDataURI(dataURI, filename) {
+        const link = document.createElement('a');
+        link.href = dataURI; link.download = filename;
+        document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+
+    function runExport(callback) {
+        const currentPan = canvas.viewportTransform;
+        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        canvas.discardActiveObject(); 
+        let bound = null;
+        if (cropRect && canvas.contains(cropRect)) {
+            cropRect.set('visible', false); bound = cropRect.getBoundingRect();
+        }
+        canvas.renderAll(); callback(bound);
+        if (cropRect) cropRect.set('visible', true);
+        canvas.setViewportTransform(currentPan); canvas.renderAll();
+    }
+
+    document.getElementById('btnExportPNG').addEventListener('click', () => {
+        runExport((bound) => {
+            let expParams = { format: 'png', quality: 1, multiplier: 2 };
+            if (bound) {
+                expParams.left = bound.left; expParams.top = bound.top;
+                expParams.width = bound.width; expParams.height = bound.height;
+            }
+            downloadDataURI(canvas.toDataURL(expParams), `Botanica_${Date.now()}.png`);
+        });
+    });
+
+    document.getElementById('btnExportSVG').addEventListener('click', () => {
+        runExport((bound) => {
+            let expParams = {};
+            if (bound) expParams.viewBox = { x: bound.left, y: bound.top, width: bound.width, height: bound.height };
+            downloadDataURI("data:image/svg+xml;charset=utf-8," + encodeURIComponent(canvas.toSVG(expParams)), `Vetor_Botanica_${Date.now()}.svg`);
+        });
+    });
+
+    document.getElementById('btnSaveProject').addEventListener('click', () => {
+        const json = JSON.stringify(canvas.toJSON(['selectable', 'name', 'evented']));
+        downloadDataURI("data:application/json;charset=utf-8," + encodeURIComponent(json), `Projeto_Geometria_${Date.now()}.json`);
+    });
+
+    document.getElementById('projectLoader').addEventListener('change', function(e) {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(f) {
+            canvas.loadFromJSON(f.target.result, () => { 
+                cropRect = canvas.getObjects().find(o => o.name === 'cropArea') || null;
+                canvas.renderAll(); 
+            });
+        };
+        reader.readAsText(file); e.target.value = '';
+    });
+</script>
+</body>
+</html>
+
